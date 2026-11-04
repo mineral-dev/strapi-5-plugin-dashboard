@@ -402,7 +402,10 @@ const service = ({ strapi }) => ({
               paid_at: order.paid_at ? dayjs(order.paid_at).format("YYYY-MM-DD HH:mm:ss") : "",
               shipped_at: order.shipped_at ? dayjs(order.shipped_at).format("YYYY-MM-DD HH:mm:ss") : Number(order?.order_status) === 2 ? dayjs(order?.updatedAt).format("YYYY-MM-DD HH:mm:ss") : "",
               total: order.total,
-              grand_total: order.grand_total
+              grand_total: order.grand_total,
+              currency: order.currency || "IDR",
+              currency_rate: order.currency_rate ?? 1,
+              grand_total_usd: order.grand_total_usd ?? 0
             });
           }
         }
