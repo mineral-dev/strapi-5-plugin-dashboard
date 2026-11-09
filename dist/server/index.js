@@ -401,6 +401,7 @@ const service = ({ strapi }) => ({
               product_subtotal: orderItem.subtotal,
               shipping_cost: order.shipping_cost,
               insurance_amount: order.insurance_amount,
+              admin_fee: order.admin_fee ?? 0,
               promo_code: order.promo_code,
               discount: order.discount,
               paid_at: order.paid_at ? dayjs__default.default(order.paid_at).format("YYYY-MM-DD HH:mm:ss") : "",
