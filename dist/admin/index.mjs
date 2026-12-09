@@ -36,7 +36,7 @@ const index = {
         defaultMessage: "Dashboard"
       },
       Component: async () => {
-        const { App } = await import("../_chunks/App-CSJGXtsQ.mjs");
+        const { App } = await import("../_chunks/App-Dn3Cj-X3.mjs");
         return App;
       }
     });
@@ -63,3 +63,4 @@ const index = {
 export {
   index as default
 };
+//# sourceMappingURL=index.mjs.map

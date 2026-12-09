@@ -1,36 +1,74 @@
-import { Badge, Button, Card, CardBody, CardContent, Flex, Typography } from '@strapi/design-system';
-import dayjs from 'dayjs';
+import { Box, Flex, Typography } from '@strapi/design-system';
+import styled from 'styled-components';
+import {
+  formatDateTime,
+  formatIDR,
+  formatRelativeTime,
+  getOrderStatusMeta,
+} from '../utils/format';
+import { StatusPill } from './DashboardPrimitives';
 
-export default function OrderItem({ orderId, createdAt, status, is_po }) {
-   const getStatus = (data = 0) => {
-      const data_status = {
-         0: 'Pending',
-         1: 'Paid',
-         2: 'Shipped',
-         3: 'Canceled',
-         4: 'Expired',
-         5: 'Canceled Admin',
-         999: 'Need Verification'
-      }
-      return data_status[data]
-   }
+const ItemCard = styled.div`
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: ${({ theme }) => theme.colors.neutral0};
+  border: 1px solid ${({ theme }) => theme.colors.neutral150};
+  cursor: ${({ $clickable }) => ($clickable ? 'pointer' : 'default')};
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 
-   return (
-      <Flex margin={2} style={{ width: "100%"}}>
-         <Card style={{ width: "100%"}}>
-            <CardBody>
-               <CardContent style={{ width: '100%'}}>
-                  <Flex justifyContent="space-between" alignItems="center">
-                     <Flex gap={2} alignItems="center">
-                        <Typography variant="omega">{orderId}</Typography>
-                        {is_po && <Badge variant="warning" size="S">PO</Badge>}
-                     </Flex>
-                     <Button variant="secondary">{getStatus(status)}</Button>
-                  </Flex>
-                  <Typography variant="pi">{dayjs(createdAt).format("DD MMM YYYY")}</Typography>
-               </CardContent>
-            </CardBody>
-         </Card>
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.primary500};
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  }
+`;
+
+export default function OrderItem({
+  orderId,
+  createdAt,
+  status,
+  is_po,
+  customerName,
+  grandTotal,
+  onClick,
+}) {
+  const statusMeta = getOrderStatusMeta(status);
+
+  return (
+    <ItemCard $clickable={Boolean(onClick)} onClick={onClick}>
+      <Flex justifyContent="space-between" alignItems="center" gap={2}>
+        <Flex gap={2} alignItems="center" wrap="wrap">
+          <Typography variant="omega" fontWeight="bold">
+            {orderId}
+          </Typography>
+          {is_po && (
+            <StatusPill tone="warning" compact>
+              PO
+            </StatusPill>
+          )}
+        </Flex>
+        <StatusPill tone={statusMeta.tone} dot compact>
+          {statusMeta.label}
+        </StatusPill>
       </Flex>
-   )
+
+      <Flex justifyContent="space-between" alignItems="center" marginTop={2} gap={2}>
+        <Box>
+          {customerName && (
+            <Typography variant="pi" textColor="neutral700">
+              {customerName} •{' '}
+            </Typography>
+          )}
+          <Typography variant="pi" textColor="neutral500">
+            {formatDateTime(createdAt, 'DD MMM YYYY, HH:mm')} ({formatRelativeTime(createdAt)})
+          </Typography>
+        </Box>
+        {grandTotal !== undefined && grandTotal !== null && (
+          <Typography variant="pi" fontWeight="bold" textColor="neutral800">
+            {formatIDR(grandTotal)}
+          </Typography>
+        )}
+      </Flex>
+    </ItemCard>
+  );
 }

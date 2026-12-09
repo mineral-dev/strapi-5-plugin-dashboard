@@ -1,7 +1,6 @@
 const XLSX = require('xlsx');
 const controller = require('../controller').default;
 
-// Mock XLSX
 jest.mock('xlsx', () => ({
   utils: {
     json_to_sheet: jest.fn().mockReturnValue({}),
@@ -17,24 +16,21 @@ describe('Dashboard Controller', () => {
   let dashboardController;
 
   beforeEach(() => {
-    // Mock Strapi instance
     strapi = {
       plugin: jest.fn().mockReturnThis(),
       service: jest.fn().mockReturnThis(),
       getWelcomeMessage: jest.fn().mockReturnValue('Welcome to Dashboard'),
       getChart: jest.fn().mockResolvedValue({ data: 'chart data' }),
-      exportOrders: jest.fn().mockResolvedValue([
-        { id: 1, order_id: 'ORD001', status: 'pending' },
-        { id: 2, order_id: 'ORD002', status: 'completed' },
+      getRecentOrders: jest.fn().mockResolvedValue([
+        { order_id: 'ORD001', order_status: 0, createdAt: '2024-01-01' },
+        { order_id: 'ORD002', order_status: 1, createdAt: '2024-01-02' },
       ]),
-      documents: jest.fn().mockReturnThis(),
-      findMany: jest.fn().mockResolvedValue([
-        { order_id: 'ORD001', status: 'pending', createdAt: '2024-01-01' },
-        { order_id: 'ORD002', status: 'completed', createdAt: '2024-01-02' },
+      exportOrders: jest.fn().mockResolvedValue([
+        { id: 1, order_id: 'ORD001', order_status: 'pending' },
+        { id: 2, order_id: 'ORD002', order_status: 'paid' },
       ]),
     };
 
-    // Mock context
     ctx = {
       body: null,
       request: {
@@ -45,7 +41,6 @@ describe('Dashboard Controller', () => {
       set: jest.fn(),
     };
 
-    // Initialize controller with mocked strapi
     dashboardController = controller({ strapi });
   });
 
@@ -66,13 +61,15 @@ describe('Dashboard Controller', () => {
 
   describe('getChartController', () => {
     it('should return chart data successfully', async () => {
-      ctx.request.query = { start: '2024-01-01', end: '2024-01-31' };
+      ctx.request.query = { start: '2024-01-01', end: '2024-01-31', orderType: 'all' };
 
       await dashboardController.getChartController(ctx);
 
-      expect(strapi.getChart).toHaveBeenCalledWith({ 
-        start: '2024-01-01', 
-        end: '2024-01-31' 
+      expect(strapi.getChart).toHaveBeenCalledWith({
+        start: '2024-01-01',
+        end: '2024-01-31',
+        orderType: 'all',
+        tzOffset: undefined,
       });
       expect(ctx.body).toEqual({ data: 'chart data' });
     });
@@ -84,23 +81,20 @@ describe('Dashboard Controller', () => {
 
       await dashboardController.getChartController(ctx);
 
-      expect(ctx.send).toHaveBeenCalledWith(
-        { message: errorMessage },
-        500
-      );
+      expect(ctx.send).toHaveBeenCalledWith({ message: errorMessage }, 500);
     });
   });
 
   describe('ExportController', () => {
     it('should export orders to Excel successfully', async () => {
-      ctx.request.body = { start: '2024-01-01', end: '2024-01-31' };
-      const consoleSpy = jest.spyOn(console, 'log').mockImplementation();
+      ctx.request.body = { start: '2024-01-01', end: '2024-01-31', status: 'all' };
 
       await dashboardController.ExportController(ctx);
 
-      expect(strapi.exportOrders).toHaveBeenCalledWith({ 
-        start: '2024-01-01', 
-        end: '2024-01-31' 
+      expect(strapi.exportOrders).toHaveBeenCalledWith({
+        start: '2024-01-01',
+        end: '2024-01-31',
+        status: null,
       });
       expect(XLSX.utils.json_to_sheet).toHaveBeenCalled();
       expect(XLSX.utils.book_new).toHaveBeenCalled();
@@ -112,11 +106,9 @@ describe('Dashboard Controller', () => {
       );
       expect(ctx.set).toHaveBeenCalledWith(
         'Content-Disposition',
-        'attachment; filename="orders.xlsx"'
+        'attachment; filename="orders_20240101-20240131.xlsx"'
       );
       expect(ctx.body).toBeInstanceOf(Buffer);
-
-      consoleSpy.mockRestore();
     });
 
     it('should handle export errors', async () => {
@@ -126,40 +118,35 @@ describe('Dashboard Controller', () => {
 
       await dashboardController.ExportController(ctx);
 
-      expect(ctx.send).toHaveBeenCalledWith(
-        { message: errorMessage },
-        500
-      );
+      expect(ctx.send).toHaveBeenCalledWith({ message: errorMessage }, 500);
     });
   });
 
   describe('getOrdersController', () => {
     it('should fetch recent orders successfully', async () => {
+      ctx.request.query = { limit: '15', status: '1', q: 'ORD' };
+
       await dashboardController.getOrdersController(ctx);
 
-      expect(strapi.documents).toHaveBeenCalledWith('api::order.order');
-      expect(strapi.findMany).toHaveBeenCalledWith({
-        sort: 'createdAt:desc',
-        limit: 10,
-        start: 0,
-        fields: ['order_id', 'status', 'createdAt'],
+      expect(strapi.getRecentOrders).toHaveBeenCalledWith({
+        limit: '15',
+        status: '1',
+        q: 'ORD',
+        orderType: undefined,
       });
       expect(ctx.body).toEqual([
-        { order_id: 'ORD001', status: 'pending', createdAt: '2024-01-01' },
-        { order_id: 'ORD002', status: 'completed', createdAt: '2024-01-02' },
+        { order_id: 'ORD001', order_status: 0, createdAt: '2024-01-01' },
+        { order_id: 'ORD002', order_status: 1, createdAt: '2024-01-02' },
       ]);
     });
 
     it('should handle order fetching errors', async () => {
       const errorMessage = 'Database error';
-      strapi.findMany.mockRejectedValue(new Error(errorMessage));
+      strapi.getRecentOrders.mockRejectedValue(new Error(errorMessage));
 
       await dashboardController.getOrdersController(ctx);
 
-      expect(ctx.send).toHaveBeenCalledWith(
-        { message: errorMessage },
-        500
-      );
+      expect(ctx.send).toHaveBeenCalledWith({ message: errorMessage }, 500);
     });
   });
 });
